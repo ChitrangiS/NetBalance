@@ -65,7 +65,7 @@ def list_expenses(
         select(Expense)
         .where(Expense.group_id == group_id)
         .options(selectinload(Expense.paid_by_user))
-        .order_by(Expense.created_at.desc())
+        .order_by(Expense.created_at.desc(), Expense.id.desc())
         .limit(page_size)
         .offset(offset)
     )

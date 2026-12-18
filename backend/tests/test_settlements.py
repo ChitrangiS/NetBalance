@@ -177,13 +177,13 @@ def test_unequal_split_subgroup_settlement():
 # ═══════════════════════════════════════════════════════════════════════════
 
 def get_user_id(client, token):
-    r = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+    r = client.get("/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     return r.json()["id"]
 
 
 def create_expense(client, group_id, token, description, amount, split_with):
     r = client.post(
-        f"/groups/{group_id}/expenses/",
+        f"/v1/groups/{group_id}/expenses/",
         json={"description": description, "amount": amount, "split_type": "equal", "split_with": split_with},
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -207,7 +207,7 @@ def test_settlement_endpoint_classic_scenario(
     # Expected balances: Alice +300, Bob 0, Carol -300
 
     response = client.get(
-        f"/groups/{group_id}/settlements/",
+        f"/v1/groups/{group_id}/settlements/",
         headers={"Authorization": f"Bearer {alice_token}"},
     )
     assert response.status_code == 200
@@ -228,7 +228,7 @@ def test_settlement_endpoint_already_settled(
     group_id = group_with_members["id"]
 
     response = client.get(
-        f"/groups/{group_id}/settlements/",
+        f"/v1/groups/{group_id}/settlements/",
         headers={"Authorization": f"Bearer {alice_token}"},
     )
     assert response.status_code == 200
@@ -240,7 +240,7 @@ def test_settlement_endpoint_already_settled(
 
 def test_settlement_endpoint_non_member_forbidden(client, alice_group, bob_token):
     response = client.get(
-        f"/groups/{alice_group['id']}/settlements/",
+        f"/v1/groups/{alice_group['id']}/settlements/",
         headers={"Authorization": f"Bearer {bob_token}"},
     )
     assert response.status_code == 403
@@ -263,7 +263,7 @@ def test_settlement_plan_never_exceeds_n_minus_1_real_scenario(
     create_expense(client, group_id, alice_token, "E4", "60.00", [bob_id, carol_id])
 
     response = client.get(
-        f"/groups/{group_id}/settlements/",
+        f"/v1/groups/{group_id}/settlements/",
         headers={"Authorization": f"Bearer {alice_token}"},
     )
     data = response.json()

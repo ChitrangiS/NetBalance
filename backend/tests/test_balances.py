@@ -4,13 +4,13 @@ from fastapi.testclient import TestClient
 
 
 def get_user_id(client: TestClient, token: str) -> int:
-    r = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+    r = client.get("/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     return r.json()["id"]
 
 
 def create_expense(client, group_id, token, description, amount, split_with):
     r = client.post(
-        f"/groups/{group_id}/expenses/",
+        f"/v1/groups/{group_id}/expenses/",
         json={
             "description": description,
             "amount": amount,
@@ -25,7 +25,7 @@ def create_expense(client, group_id, token, description, amount, split_with):
 
 def get_balances(client, group_id, token):
     r = client.get(
-        f"/groups/{group_id}/balances/",
+        f"/v1/groups/{group_id}/balances/",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert r.status_code == 200
@@ -197,7 +197,7 @@ def test_balances_with_remainder_rounding_still_sums_to_zero(
 
 def test_balances_non_member_forbidden(client: TestClient, alice_group, bob_token):
     response = client.get(
-        f"/groups/{alice_group['id']}/balances/",
+        f"/v1/groups/{alice_group['id']}/balances/",
         headers={"Authorization": f"Bearer {bob_token}"},
     )
     assert response.status_code == 403

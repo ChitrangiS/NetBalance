@@ -1,11 +1,12 @@
 from decimal import Decimal
 import pytest
+from backend.app.routers.v1 import expenses
 from fastapi.testclient import TestClient
 
 
 def get_user_id(client: TestClient, token: str) -> int:
     """Helper: get a user's own ID via /auth/me."""
-    r = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+    r = client.get("/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     return r.json()["id"]
 
 
@@ -98,7 +99,7 @@ def test_create_expense_equal_split(client: TestClient, group_with_members, alic
     carol_id = get_user_id(client, carol_token)
 
     response = client.post(
-        f"/groups/{group_id}/expenses/",
+        f"/v1/groups/{group_id}/expenses/",
         json={
             "description": "Dinner",
             "amount": "900.00",
@@ -128,7 +129,7 @@ def test_create_expense_with_remainder(client: TestClient, group_with_members, a
     carol_id = get_user_id(client, carol_token)
 
     response = client.post(
-        f"/groups/{group_id}/expenses/",
+        f"/v1/groups/{group_id}/expenses/",
         json={
             "description": "Groceries",
             "amount": "1000.00",
@@ -152,7 +153,7 @@ def test_create_expense_non_member_in_split_with_rejected(
     bob_id = get_user_id(client, bob_token)
 
     response = client.post(
-        f"/groups/{group_id}/expenses/",
+        f"/v1/groups/{group_id}/expenses/",
         json={
             "description": "Dinner",
             "amount": "500.00",
@@ -162,7 +163,7 @@ def test_create_expense_non_member_in_split_with_rejected(
         headers={"Authorization": f"Bearer {alice_token}"},
     )
     assert response.status_code == 400
-    assert "not members" in response.json()["detail"]
+    assert "not members" in response.json()["error"]["detail"]
 
 
 def test_create_expense_non_member_payer_rejected(
@@ -172,7 +173,7 @@ def test_create_expense_non_member_payer_rejected(
     group_id = alice_group["id"]
 
     response = client.post(
-        f"/groups/{group_id}/expenses/",
+        f"/v1/groups/{group_id}/expenses/",
         json={
             "description": "Dinner",
             "amount": "500.00",
@@ -188,7 +189,7 @@ def test_create_expense_negative_amount_rejected(
     client: TestClient, alice_group, alice_token,
 ):
     response = client.post(
-        f"/groups/{alice_group['id']}/expenses/",
+        f"/v1/groups/{alice_group['id']}/expenses/",
         json={
             "description": "Bad expense",
             "amount": "-100.00",
@@ -207,7 +208,7 @@ def test_create_expense_exact_split(client: TestClient, group_with_members, alic
     carol_id = get_user_id(client, carol_token)
 
     response = client.post(
-        f"/groups/{group_id}/expenses/",
+        f"/v1/groups/{group_id}/expenses/",
         json={
             "description": "Custom order",
             "amount": "900.00",
@@ -237,7 +238,7 @@ def test_list_expenses(client: TestClient, group_with_members, alice_token):
 
     for desc in ["Lunch", "Cab"]:
         client.post(
-            f"/groups/{group_id}/expenses/",
+            f"/v1/groups/{group_id}/expenses/",
             json={
                 "description": desc, "amount": "100.00",
                 "split_type": "equal", "split_with": [alice_id],
@@ -246,11 +247,12 @@ def test_list_expenses(client: TestClient, group_with_members, alice_token):
         )
 
     response = client.get(
-        f"/groups/{group_id}/expenses/",
+        f"/v1/groups/{group_id}/expenses/",
         headers={"Authorization": f"Bearer {alice_token}"},
     )
     assert response.status_code == 200
-    expenses = response.json()
+    body = response.json()
+    expenses = body["items"]
     assert len(expenses) == 2
     # Newest first
     assert expenses[0]["description"] == "Cab"
@@ -258,7 +260,7 @@ def test_list_expenses(client: TestClient, group_with_members, alice_token):
 
 def test_list_expenses_non_member_forbidden(client: TestClient, alice_group, bob_token):
     response = client.get(
-        f"/groups/{alice_group['id']}/expenses/",
+        f"/v1/groups/{alice_group['id']}/expenses/",
         headers={"Authorization": f"Bearer {bob_token}"},
     )
     assert response.status_code == 403
@@ -269,7 +271,7 @@ def test_get_expense_detail(client: TestClient, group_with_members, alice_token)
     alice_id = get_user_id(client, alice_token)
 
     created = client.post(
-        f"/groups/{group_id}/expenses/",
+        f"/v1/groups/{group_id}/expenses/",
         json={
             "description": "Dinner", "amount": "300.00",
             "split_type": "equal", "split_with": [alice_id],
@@ -278,7 +280,7 @@ def test_get_expense_detail(client: TestClient, group_with_members, alice_token)
     ).json()
 
     response = client.get(
-        f"/groups/{group_id}/expenses/{created['id']}",
+        f"/v1/groups/{group_id}/expenses/{created['id']}",
         headers={"Authorization": f"Bearer {alice_token}"},
     )
     assert response.status_code == 200
@@ -287,7 +289,7 @@ def test_get_expense_detail(client: TestClient, group_with_members, alice_token)
 
 def test_get_expense_not_found(client: TestClient, group_with_members, alice_token):
     response = client.get(
-        f"/groups/{group_with_members['id']}/expenses/99999",
+        f"/v1/groups/{group_with_members['id']}/expenses/99999",
         headers={"Authorization": f"Bearer {alice_token}"},
     )
     assert response.status_code == 404
@@ -300,7 +302,7 @@ def test_delete_expense_by_payer(client: TestClient, group_with_members, alice_t
     alice_id = get_user_id(client, alice_token)
 
     created = client.post(
-        f"/groups/{group_id}/expenses/",
+        f"/v1/groups/{group_id}/expenses/",
         json={
             "description": "Dinner", "amount": "300.00",
             "split_type": "equal", "split_with": [alice_id],
@@ -309,14 +311,14 @@ def test_delete_expense_by_payer(client: TestClient, group_with_members, alice_t
     ).json()
 
     response = client.delete(
-        f"/groups/{group_id}/expenses/{created['id']}",
+        f"/v1/groups/{group_id}/expenses/{created['id']}",
         headers={"Authorization": f"Bearer {alice_token}"},
     )
     assert response.status_code == 204
 
     # Confirm it's actually gone
     get_response = client.get(
-        f"/groups/{group_id}/expenses/{created['id']}",
+        f"/v1/groups/{group_id}/expenses/{created['id']}",
         headers={"Authorization": f"Bearer {alice_token}"},
     )
     assert get_response.status_code == 404
@@ -331,7 +333,7 @@ def test_delete_expense_by_non_payer_non_admin_forbidden(
     bob_id = get_user_id(client, bob_token)
 
     created = client.post(
-        f"/groups/{group_id}/expenses/",
+        f"/v1/groups/{group_id}/expenses/",
         json={
             "description": "Dinner", "amount": "300.00",
             "split_type": "equal", "split_with": [alice_id, bob_id],
@@ -341,7 +343,7 @@ def test_delete_expense_by_non_payer_non_admin_forbidden(
 
     # Bob didn't pay and isn't admin — should be forbidden
     response = client.delete(
-        f"/groups/{group_id}/expenses/{created['id']}",
+        f"/v1/groups/{group_id}/expenses/{created['id']}",
         headers={"Authorization": f"Bearer {bob_token}"},
     )
     assert response.status_code == 403
@@ -356,7 +358,7 @@ def test_delete_expense_by_admin_who_did_not_pay(
     bob_id = get_user_id(client, bob_token)
 
     created = client.post(
-        f"/groups/{group_id}/expenses/",
+        f"/v1/groups/{group_id}/expenses/",
         json={
             "description": "Bob's treat", "amount": "200.00",
             "split_type": "equal", "split_with": [alice_id, bob_id],
@@ -365,7 +367,7 @@ def test_delete_expense_by_admin_who_did_not_pay(
     ).json()
 
     response = client.delete(
-        f"/groups/{group_id}/expenses/{created['id']}",
+        f"/v1/groups/{group_id}/expenses/{created['id']}",
         headers={"Authorization": f"Bearer {alice_token}"},
     )
     assert response.status_code == 204

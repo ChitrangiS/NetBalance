@@ -56,6 +56,8 @@ export async function getCurrentUser(): Promise<UserResponse> {
 }
 
 export async function logout(): Promise<void> {
+  // Renews an expired access token first, so the current refresh token is revoked
+  await getCurrentUser().catch(() => {});
   const refreshToken = getStoredRefreshToken();
   if (refreshToken) {
     try {

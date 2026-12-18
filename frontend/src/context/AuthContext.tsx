@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
 import type { UserResponse, LoginRequest, RegisterRequest } from "../types/api";
 import * as authService from "../services/authService";
-import { getStoredToken, setStoredToken, clearStoredToken } from "../services/apiClient";
+import { getStoredToken, clearStoredToken } from "../services/apiClient";
 
 interface AuthContextValue {
   user: UserResponse | null;
@@ -42,8 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   async function login(data: LoginRequest) {
-    const tokenResponse = await authService.login(data);
-    setStoredToken(tokenResponse.access_token);
+    await authService.login(data); // stores both tokens
     const currentUser = await authService.getCurrentUser();
     setUser(currentUser);
   }
@@ -56,8 +55,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await login({ email: data.email, password: data.password });
   }
 
-  function logout() {
-    clearStoredToken();
+  async function logout() {
+    await authService.logout();
     setUser(null);
   }
 

@@ -10,7 +10,7 @@ from app.config import settings
 # SQLAlchemy sends a cheap "SELECT 1" to verify it's still alive.
 # This prevents "connection already closed" errors after Postgres restarts.
 engine = create_engine(
-    settings.DATABASE_URL,
+    settings.database_url,
     pool_pre_ping=True,
     pool_size=5,        # Keep 5 connections open at all times
     max_overflow=10,    # Allow 10 extra connections under heavy load

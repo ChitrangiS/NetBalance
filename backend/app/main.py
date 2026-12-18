@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import settings
@@ -26,6 +27,14 @@ app = FastAPI(
 # RequestLoggingMiddleware wraps everything: even error handler responses
 # are captured in logs with timing information
 app.add_middleware(RequestLoggingMiddleware)
+
+# Allow the separately hosted frontend to call this API from the browser
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip().rstrip("/") for o in settings.CORS_ORIGINS.split(",") if o.strip()],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # ── Exception handlers ─────────────────────────────────────────────────────────
 app.add_exception_handler(StarletteHTTPException, http_exception_handler)

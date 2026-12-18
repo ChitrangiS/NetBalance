@@ -8,7 +8,7 @@ from tests.conftest import register_and_login
 def test_create_group_success(client: TestClient, alice_token: str):
     """Creator becomes admin member automatically."""
     response = client.post(
-        "/groups/",
+        "/v1/groups/",
         json={"name": "Trip to Goa", "description": "Annual trip"},
         headers={"Authorization": f"Bearer {alice_token}"},
     )
@@ -30,14 +30,14 @@ def test_create_group_success(client: TestClient, alice_token: str):
 
 def test_create_group_unauthenticated(client: TestClient):
     """No token → 401."""
-    response = client.post("/groups/", json={"name": "Test Group"})
+    response = client.post("/v1/groups/", json={"name": "Test Group"})
     assert response.status_code == 401
 
 
 def test_create_group_name_too_short(client: TestClient, alice_token: str):
     """Name under 2 chars → 422."""
     response = client.post(
-        "/groups/",
+        "/v1/groups/",
         json={"name": "X"},
         headers={"Authorization": f"Bearer {alice_token}"},
     )
@@ -55,7 +55,7 @@ def test_join_group_success(
     invite_code = alice_group["invite_code"]
 
     response = client.post(
-        "/groups/join",
+        "/v1/groups/join",
         json={"invite_code": invite_code},
         headers={"Authorization": f"Bearer {bob_token}"},
     )
@@ -71,7 +71,7 @@ def test_join_group_success(
 def test_join_group_invalid_code(client: TestClient, bob_token: str):
     """Invalid invite code → 404."""
     response = client.post(
-        "/groups/join",
+        "/v1/groups/join",
         json={"invite_code": "doesnotexist"},
         headers={"Authorization": f"Bearer {bob_token}"},
     )
@@ -88,11 +88,11 @@ def test_join_group_twice(
     headers = {"Authorization": f"Bearer {bob_token}"}
 
     # First join
-    client.post("/groups/join", json={"invite_code": invite_code}, headers=headers)
+    client.post("/v1/groups/join", json={"invite_code": invite_code}, headers=headers)
 
     # Second join — should fail
     response = client.post(
-        "/groups/join",
+        "/v1/groups/join",
         json={"invite_code": invite_code},
         headers=headers,
     )
@@ -106,7 +106,7 @@ def test_creator_cannot_join_own_group(
 ):
     """Alice is already a member when she creates — joining again → 409."""
     response = client.post(
-        "/groups/join",
+        "/v1/groups/join",
         json={"invite_code": alice_group["invite_code"]},
         headers={"Authorization": f"Bearer {alice_token}"},
     )
@@ -122,18 +122,18 @@ def test_list_groups_shows_only_my_groups(
 ):
     """Alice only sees her own groups, not Bob's."""
     # Alice creates 2 groups
-    client.post("/groups/", json={"name": "Alice Group 1"},
+    client.post("/v1/groups/", json={"name": "Alice Group 1"},
                 headers={"Authorization": f"Bearer {alice_token}"})
-    client.post("/groups/", json={"name": "Alice Group 2"},
+    client.post("/v1/groups/", json={"name": "Alice Group 2"},
                 headers={"Authorization": f"Bearer {alice_token}"})
 
     # Bob creates 1 group
-    client.post("/groups/", json={"name": "Bob Group"},
+    client.post("/v1/groups/", json={"name": "Bob Group"},
                 headers={"Authorization": f"Bearer {bob_token}"})
 
     # Alice lists her groups
     response = client.get(
-        "/groups/",
+        "/v1/groups/",
         headers={"Authorization": f"Bearer {alice_token}"},
     )
     assert response.status_code == 200
@@ -155,7 +155,7 @@ def test_get_group_detail_success(
     """Member can fetch full group details."""
     group_id = alice_group["id"]
     response = client.get(
-        f"/groups/{group_id}",
+        f"/v1/groups/{group_id}",
         headers={"Authorization": f"Bearer {alice_token}"},
     )
     assert response.status_code == 200
@@ -172,7 +172,7 @@ def test_get_group_non_member_forbidden(
     """Non-member trying to view group → 403."""
     group_id = alice_group["id"]
     response = client.get(
-        f"/groups/{group_id}",
+        f"/v1/groups/{group_id}",
         headers={"Authorization": f"Bearer {bob_token}"},
     )
     assert response.status_code == 403
@@ -188,8 +188,8 @@ def test_get_group_after_joining(
     group_id = alice_group["id"]
     headers = {"Authorization": f"Bearer {bob_token}"}
 
-    client.post("/groups/join", json={"invite_code": invite_code}, headers=headers)
+    client.post("/v1/groups/join", json={"invite_code": invite_code}, headers=headers)
 
-    response = client.get(f"/groups/{group_id}", headers=headers)
+    response = client.get(f"/v1/groups/{group_id}", headers=headers)
     assert response.status_code == 200
     assert response.json()["member_count"] == 2
